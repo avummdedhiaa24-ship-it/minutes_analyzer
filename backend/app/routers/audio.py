@@ -352,9 +352,30 @@ def stream_audio(
     Only logged-in users with a valid JWT/HttpOnly cookie can stream audio.
     """
     file_path = os.path.join(settings.UPLOAD_DIR, filename)
+
+    # If client or older record requested .webm, prioritize converted .wav for full browser & Safari compatibility
+    if filename.endswith(".webm"):
+        for suffix in ["_converted.wav", "_16k_mono.wav", ".wav"]:
+            cand = os.path.join(settings.UPLOAD_DIR, filename.replace(".webm", suffix))
+            if os.path.exists(cand) and os.path.getsize(cand) > 100:
+                file_path = cand
+                break
+
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="Audio recording not found")
-    return FileResponse(file_path, media_type="audio/mpeg")
+
+    if file_path.endswith(".wav"):
+        media_type = "audio/wav"
+    elif file_path.endswith(".mp3"):
+        media_type = "audio/mpeg"
+    elif file_path.endswith(".webm"):
+        media_type = "audio/webm"
+    elif file_path.endswith(".ogg"):
+        media_type = "audio/ogg"
+    else:
+        media_type = "application/octet-stream"
+
+    return FileResponse(file_path, media_type=media_type)
 
 @router.get("/meeting/{meeting_id}")
 def stream_meeting_audio(
@@ -368,32 +389,23 @@ def stream_meeting_audio(
     maps directly to its audio snippet for synchronized playback.
     Requires authenticated user with authorized playback role.
     """
-    meeting = db.query(models.Meeting).filter(models.Meeting.id == meeting_id).first()
-    if not meeting:
-        raise HTTPException(status_code=404, detail="Meeting not found")
+    cand_path = audio_sync_service.resolve_audio_file(meeting_id, db)
+    if not cand_path or not os.path.exists(cand_path):
+        # Strict: No synthetic TTS fallback. If no genuine meeting recording exists, return 404.
+        raise HTTPException(status_code=404, detail="No audio source available for this meeting.")
 
-    # 1. Check meeting.audio_url
-    if meeting.audio_url:
-        fname = os.path.basename(meeting.audio_url)
-        cand_path = os.path.join(settings.UPLOAD_DIR, fname)
-        if os.path.exists(cand_path):
-            media_type = "audio/wav" if cand_path.endswith(".wav") else "audio/mpeg"
-            return FileResponse(cand_path, media_type=media_type)
+    if cand_path.endswith(".wav"):
+        media_type = "audio/wav"
+    elif cand_path.endswith(".mp3"):
+        media_type = "audio/mpeg"
+    elif cand_path.endswith(".webm"):
+        media_type = "audio/webm"
+    elif cand_path.endswith(".ogg"):
+        media_type = "audio/ogg"
+    else:
+        media_type = "application/octet-stream"
 
-    # 2. Check meeting_recordings table
-    rec = db.query(models.MeetingRecording).filter(models.MeetingRecording.meeting_id == meeting_id).first()
-    if rec and rec.storage_reference and os.path.exists(rec.storage_reference):
-        media_type = "audio/wav" if rec.storage_reference.endswith(".wav") else "audio/mpeg"
-        return FileResponse(rec.storage_reference, media_type=media_type)
-
-    # 3. Check uploads directory for meeting_{id} audio files
-    for ext in [".wav", ".mp3", ".webm"]:
-        cand = os.path.join(settings.UPLOAD_DIR, f"meeting_{meeting_id}{ext}")
-        if os.path.exists(cand):
-            return FileResponse(cand, media_type="audio/wav" if ext == ".wav" else "audio/mpeg")
-
-    # Strict: No synthetic TTS fallback. If no genuine meeting recording exists, return 404.
-    raise HTTPException(status_code=404, detail="No audio source available for this meeting.")
+    return FileResponse(cand_path, media_type=media_type)
 
 @router.get("/{meeting_id}/sync-map")
 def get_meeting_sync_map(

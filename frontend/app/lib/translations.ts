@@ -22,6 +22,7 @@ export const UI_TRANSLATIONS: Record<string, Record<LanguageCode, string>> = {
   "Review & Sign": { en: "Review & Sign", hi: "समीक्षा और हस्ताक्षर", mr: "आढावा आणि स्वाक्षरी", te: "సమీక్ష & సంతకం" },
   "RAG Assistant": { en: "RAG Assistant", hi: "आरएजी सहायक", mr: "आरएजी सहाय्यक", te: "RAG సహాయకుడు" },
   "Citizen Portal": { en: "Participant Directory", hi: "भागीदार निर्देशिका", mr: "सहभागी निर्देशिका", te: "భాగస్వామ్య డైరెక్టరీ" },
+  "Legal Aid Summarizer": { en: "Legal Aid Summarizer", hi: "कानूनी सहायता सारांशक", mr: "कायदेशीर मदत सारांश", te: "న్యాయ సహాయ సారాంశం" },
   "Audit Ledger": { en: "Audit Ledger", hi: "ऑडिट बही", mr: "ऑडिट लेजर", te: "ఆడిట్ రిజిస్టర్" },
 
   // Dashboard Cards

@@ -1,0 +1,20 @@
+{
+  "recommended_actions": [
+    "URGENT: Act within 24 to 48 hours to prevent warrant issuance or an ex-parte court decree.",
+    "Do NOT ignore this notice; keep the envelope and record the exact date you received it.",
+    "Contact your nearest District Legal Services Authority (DLSA) or Taluk Legal Services Committee (TLSC) for a FREE government-appointed lawyer if you cannot afford private counsel.",
+    "Call the National Legal Services 24/7 Toll-Free Helpline at 15100 for immediate procedural guidance.",
+    "Gather all related physical proofs: identity card (Aadhaar), passbook, payment receipts, agreements, or land documents.",
+    "Do NOT sign any blank papers or private compromise agreements without consulting an advocate first."
+  ],
+  "dlsa_support": {
+    "helpline": "15100",
+    "organization": "National Legal Services Authority (NALSA) & District Legal Services Authority (DLSA)",
+    "eligibility": "Free legal aid is guaranteed under Section 12 of the Legal Services Authorities Act for women, children, members of SC/ST, industrial workmen, persons with disabilities, and low-income rural citizens.",
+    "guidance": "Visit the front office of your District Court or Taluk Legal Services Committee with your summons/notice and Aadhaar card to receive a court-appointed advocate free of charge."
+  },
+  "key_obligations": [
+    "Mandatory personal attendance or appearance through an authorized advocate before the court.",
+    "Submission of formal written response/defense statement addressing the allegations."
+  ]
+}

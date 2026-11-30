@@ -504,3 +504,16 @@ def correct_speaker_identity(
         "message": f"Successfully updated segment {segment_idx} to {corrected_speaker} via Human-Review Route."
     }
 
+@router.get("/{meeting_id}/synchronized")
+def get_synchronized_minutes(
+    meeting_id: int,
+    db: Session = Depends(get_db)
+):
+    """
+    YouTube-style synchronized meeting minutes with original audio timestamps.
+    Returns: { meeting_id, meeting_title, has_audio, audio_url, minutes: [{ id, heading, content, speaker, start_time, end_time, formatted_start, formatted_end }] }
+    """
+    from app.services.audio_sync import audio_sync_service
+    return audio_sync_service.get_synchronized_minutes(meeting_id, db)
+
+

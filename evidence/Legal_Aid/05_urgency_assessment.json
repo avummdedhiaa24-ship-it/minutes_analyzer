@@ -1,0 +1,14 @@
+{
+  "urgency_level": "CRITICAL",
+  "urgency_score": 100.0,
+  "max_score": 100.0,
+  "factors": [
+    "Base severity for Court Summons: 55 pts",
+    "HIGH RISK: Warning of adverse ex-parte order if you fail to appear (+20 pts)",
+    "PROPERTY RISK: Potential seizure or attachment of land/property (+25 pts)",
+    "TIMING HIGH: Deadline within 5 days (+20 pts)"
+  ],
+  "explanation": "IMMEDIATE ATTENTION REQUIRED: This document contains urgent legal directives with severe risk of arrest, property attachment, or an adverse judgment within days.",
+  "uncertainty_flags": [],
+  "legal_notice_type": "Civil Court Summons under Order V CPC"
+}

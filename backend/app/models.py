@@ -584,5 +584,83 @@ class ProfileDriftCandidate(Base):
     profile = relationship("CalibratedVoiceProfile", back_populates="drift_candidates")
 
 
+# ==============================================================================
+# RURAL LEGAL AID SUMMARIZER MODELS
+# ==============================================================================
+
+class LegalDocument(Base):
+    __tablename__ = "legal_documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    title = Column(String, nullable=False, default="Untitled Legal Document")
+    filename = Column(String, nullable=False)
+    file_path = Column(String, nullable=False)
+    file_size_bytes = Column(Integer, default=0)
+    file_hash_sha256 = Column(String, nullable=True, index=True)
+    mime_type = Column(String, default="application/pdf")
+    page_count = Column(Integer, default=1)
+    is_scanned = Column(Boolean, default=False)
+    ocr_applied = Column(Boolean, default=False)
+    raw_text = Column(Text, nullable=True)
+    page_level_text = Column(JSON, nullable=True)
+    status = Column(String, default="completed")  # pending, processing, completed, failed
+    error_message = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    analysis = relationship("LegalDocumentAnalysis", back_populates="document", uselist=False, cascade="all, delete-orphan")
+
+
+class LegalDocumentAnalysis(Base):
+    __tablename__ = "legal_document_analyses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    document_id = Column(Integer, ForeignKey("legal_documents.id"), nullable=False, unique=True)
+    
+    # Classification & Identification
+    document_category = Column(String, nullable=False, default="GENERAL_LEGAL_NOTICE")
+    classification_confidence = Column(Float, default=0.85)
+    case_number = Column(String, nullable=True)
+    cnr_number = Column(String, nullable=True)
+    court_name = Column(String, nullable=True)
+    jurisdiction = Column(String, nullable=True)
+    
+    # Entities
+    parties = Column(JSON, nullable=True)           # {petitioners: [], respondents: [], advocates: []}
+    important_dates = Column(JSON, nullable=True)   # [{date_str, normalized_date, label, description}]
+    hearing_date = Column(String, nullable=True)
+    reply_deadline = Column(String, nullable=True)
+    days_remaining = Column(Integer, nullable=True)
+    
+    # Urgency & Risk Assessment
+    urgency_level = Column(String, default="MEDIUM") # CRITICAL, HIGH, MEDIUM, LOW
+    urgency_score = Column(Float, default=50.0)      # 0.0 - 100.0
+    urgency_factors = Column(JSON, nullable=True)   # ["Risk of Ex-Parte Order", "Deadline < 7 Days"]
+    urgency_explanation = Column(Text, nullable=True)
+    uncertainty_flags = Column(JSON, nullable=True) # ["Hearing date illegible/unspecified"]
+    
+    # Substantive Understanding
+    key_obligations = Column(JSON, nullable=True)   # Specific commands/demands on citizen
+    legal_terminology = Column(JSON, nullable=True) # Dict of {term: plain_meaning}
+    relevant_acts_sections = Column(JSON, nullable=True) # ["Sec 138 NI Act", "Order V CPC"]
+    
+    # Plain Language Simplification & User Guidance
+    plain_language_summary = Column(Text, nullable=True)
+    simplified_key_points = Column(JSON, nullable=True)
+    recommended_actions = Column(JSON, nullable=True)
+    dlsa_contact_info = Column(JSON, nullable=True)
+    disclaimer = Column(Text, nullable=False)
+    
+    # Multimodal & Localization
+    translation_json = Column(JSON, nullable=True)
+    audio_narration_path = Column(String, nullable=True)
+    processing_time_seconds = Column(Float, default=0.0)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    document = relationship("LegalDocument", back_populates="analysis")
+
+
+
 
 

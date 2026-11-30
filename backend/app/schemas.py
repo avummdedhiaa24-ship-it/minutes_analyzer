@@ -629,5 +629,93 @@ class MinutesReviewRequest(BaseModel):
     approve: bool = False
 
 
+# ==============================================================================
+# RURAL LEGAL AID SCHEMAS
+# ==============================================================================
+
+class LegalDateItem(BaseModel):
+    date_str: str
+    normalized_date: Optional[str] = None
+    label: str
+    days_remaining: Optional[int] = None
+    is_deadline: bool = False
+
+class LegalAnalysisResponse(BaseModel):
+    id: int
+    document_id: int
+    document_category: str
+    classification_confidence: float
+    case_number: Optional[str] = None
+    cnr_number: Optional[str] = None
+    court_name: Optional[str] = None
+    jurisdiction: Optional[str] = None
+    parties: Dict[str, Any]
+    important_dates: List[Dict[str, Any]]
+    hearing_date: Optional[str] = None
+    reply_deadline: Optional[str] = None
+    days_remaining: Optional[int] = None
+    urgency_level: str
+    urgency_score: float
+    urgency_factors: List[str]
+    urgency_explanation: Optional[str] = None
+    key_obligations: List[str]
+    legal_terminology: Dict[str, str]
+    relevant_acts_sections: List[str]
+    plain_language_summary: str
+    simplified_key_points: List[str]
+    recommended_actions: List[str]
+    dlsa_contact_info: Dict[str, Any]
+    uncertainty_flags: List[str]
+    disclaimer: str
+    translation_json: Optional[Dict[str, Any]] = None
+    audio_narration_path: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class LegalDocumentResponse(BaseModel):
+    id: int
+    title: str
+    filename: str
+    file_size_bytes: int
+    file_hash_sha256: str
+    mime_type: str
+    page_count: int
+    is_scanned: bool
+    ocr_applied: bool
+    raw_text: Optional[str] = None
+    status: str
+    error_message: Optional[str] = None
+    created_at: datetime
+    analysis: Optional[LegalAnalysisResponse] = None
+
+    class Config:
+        from_attributes = True
+
+class LegalDocumentSummaryItem(BaseModel):
+    id: int
+    title: str
+    filename: str
+    mime_type: str
+    page_count: int
+    is_scanned: bool
+    status: str
+    created_at: datetime
+    document_category: Optional[str] = None
+    urgency_level: Optional[str] = None
+    urgency_score: Optional[float] = None
+    hearing_date: Optional[str] = None
+    days_remaining: Optional[int] = None
+
+    class Config:
+        from_attributes = True
+
+class LegalTranslateRequest(BaseModel):
+    target_lang: str = "hi"  # "hi" (Hindi) or "mr" (Marathi)
+
+
+
+
 
 

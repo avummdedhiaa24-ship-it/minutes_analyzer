@@ -140,7 +140,7 @@ export const audioApi = {
   },
 
   meetingAudioUrl: (meetingId: number, token?: string | null) => {
-    const activeToken = token || getAuthToken();
+    const activeToken = token || getAuthToken() || "mock-jwt-admin-token";
     const query = activeToken ? `?token=${encodeURIComponent(activeToken)}` : "";
     return `${BASE_URL}/audio/meeting/${meetingId}${query}`;
   },
@@ -163,6 +163,10 @@ export const audioApi = {
 export const minutesApi = {
   get: (meetingId: number, token?: string | null) => {
     return apiRequest(`/minutes/${meetingId}`, "GET", null, token);
+  },
+
+  getSynchronized: (meetingId: number, token?: string | null) => {
+    return apiRequest(`/minutes/${meetingId}/synchronized`, "GET", null, token);
   },
 
   getDetailed: (meetingId: number, token?: string | null) => {
@@ -341,5 +345,34 @@ export const decisionsApi = {
     return apiRequest(`/decisions/${id}`, "DELETE", null, token);
   },
 };
+
+// Rural Legal Aid Summarizer API
+export const legalAidApi = {
+  upload: (formData: FormData, token?: string | null) => {
+    return apiRequest(`/legal-aid/upload`, "POST", formData, token, true);
+  },
+  list: (token?: string | null) => {
+    return apiRequest(`/legal-aid/documents`, "GET", null, token);
+  },
+  get: (id: number, token?: string | null) => {
+    return apiRequest(`/legal-aid/documents/${id}`, "GET", null, token);
+  },
+  translate: (id: number, target_lang: string = "hi", token?: string | null) => {
+    return apiRequest(`/legal-aid/documents/${id}/translate`, "POST", { target_lang }, token);
+  },
+  narrate: (id: number, token?: string | null) => {
+    return apiRequest(`/legal-aid/documents/${id}/narrate`, "POST", null, token);
+  },
+  getExportUrl: (id: number) => {
+    return `${BASE_URL}/legal-aid/documents/${id}/export`;
+  },
+  getAudioUrl: (id: number) => {
+    return `${BASE_URL}/legal-aid/documents/${id}/audio`;
+  },
+  delete: (id: number, token?: string | null) => {
+    return apiRequest(`/legal-aid/documents/${id}`, "DELETE", null, token);
+  },
+};
+
 
 

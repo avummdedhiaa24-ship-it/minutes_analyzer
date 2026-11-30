@@ -1,0 +1,11 @@
+{
+  "document_category": "Court Summons",
+  "classification_confidence": 0.96,
+  "classification_engine": "LegalRuleEngine + KeywordHeuristics",
+  "substantive_indicators": [
+    "Order V Rules 1 and 5 CPC",
+    "Summons for appearance",
+    "Ex-parte warning",
+    "Civil Suit No. 412/2026"
+  ]
+}

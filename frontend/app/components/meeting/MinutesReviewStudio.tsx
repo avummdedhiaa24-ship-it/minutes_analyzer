@@ -28,11 +28,18 @@ import {
   Mic, 
   Play, 
   Volume2, 
+  VolumeX,
   X,
   RefreshCw,
   BookOpen,
   Headphones,
   RotateCcw,
+  RotateCw,
+  Pause,
+  Clock,
+  ArrowDownToLine,
+  Radio,
+  User,
   CheckCheck
 } from "lucide-react";
 import SpeakerTimelineView from "./SpeakerTimelineView";
@@ -75,7 +82,7 @@ export default function MinutesReviewStudio({ initialMeetingId, initialTab = "ov
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const [activeReviewTab, setActiveReviewTab] = useState<string>(initialTab);
+  const [activeReviewTab, setActiveReviewTab] = useState<string>(initialTab === "overview" ? "synchronized" : initialTab);
 
   // Meeting Minutes Edit fields
   const [summary, setSummary] = useState("");
@@ -135,6 +142,98 @@ export default function MinutesReviewStudio({ initialMeetingId, initialTab = "ov
   const [audioIsPlaying, setAudioIsPlaying] = useState(false);
   const [syncMap, setSyncMap] = useState<SyncWord[]>([]);
   const [offlineAudioUrl, setOfflineAudioUrl] = useState<string | null>(null);
+
+  // YouTube-Style Synchronized Minutes State
+  const [audioPlaybackRate, setAudioPlaybackRate] = useState<number>(1);
+  const [audioVolume, setAudioVolume] = useState<number>(1);
+  const [audioIsMuted, setAudioIsMuted] = useState<boolean>(false);
+  const [syncedMinutes, setSyncedMinutes] = useState<any[]>([]);
+  const [activeSyncedMinuteId, setActiveSyncedMinuteId] = useState<number | null>(null);
+  const [isAutoScrollMinutes, setIsAutoScrollMinutes] = useState<boolean>(true);
+
+  const handlePlaybackSpeedChange = (speed: number) => {
+    setAudioPlaybackRate(speed);
+    if (audioPlayerRef.current) {
+      audioPlayerRef.current.playbackRate = speed;
+    }
+  };
+
+  const handleVolumeChange = (newVol: number) => {
+    setAudioVolume(newVol);
+    if (audioPlayerRef.current) {
+      audioPlayerRef.current.volume = newVol;
+      audioPlayerRef.current.muted = newVol === 0;
+      setAudioIsMuted(newVol === 0);
+    }
+  };
+
+  const handleToggleMute = () => {
+    if (audioPlayerRef.current) {
+      const nextMute = !audioIsMuted;
+      setAudioIsMuted(nextMute);
+      audioPlayerRef.current.muted = nextMute;
+      if (!nextMute && audioVolume === 0) {
+        setAudioVolume(1);
+        audioPlayerRef.current.volume = 1;
+      }
+    }
+  };
+
+  const handleSkipTime = (delta: number) => {
+    if (audioPlayerRef.current) {
+      const newTime = Math.max(0, Math.min(audioDuration || 99999, audioPlayerRef.current.currentTime + delta));
+      audioPlayerRef.current.currentTime = newTime;
+      setAudioCurrentTime(newTime);
+    }
+  };
+
+  const formatAudioTime = (seconds: number) => {
+    if (isNaN(seconds) || seconds < 0) return "00:00";
+    const totalSecs = Math.floor(seconds);
+    const hrs = Math.floor(totalSecs / 3600);
+    const mins = Math.floor((totalSecs % 3600) / 60);
+    const secs = totalSecs % 60;
+    if (hrs > 0) {
+      return `${hrs.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+    }
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const handleMinuteDoubleClick = (item: any) => {
+    if (audioPlayerRef.current) {
+      const startTime = typeof item.start_time === "number" ? item.start_time : 0;
+      audioPlayerRef.current.currentTime = startTime;
+      audioPlayerRef.current.play().then(() => {
+        setAudioIsPlaying(true);
+      }).catch(() => {});
+      setAudioCurrentTime(startTime);
+      setActiveSyncedMinuteId(item.id);
+
+      const el = document.getElementById(`sync-minute-${item.id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+  };
+
+  const handleAudioTimeUpdate = (e: React.SyntheticEvent<HTMLAudioElement>) => {
+    const ct = (e.target as HTMLAudioElement).currentTime;
+    setAudioCurrentTime(ct);
+    handleTimeUpdate(ct);
+
+    if (syncedMinutes && syncedMinutes.length > 0) {
+      const activeItem = syncedMinutes.find(m => ct >= m.start_time && ct <= m.end_time);
+      if (activeItem && activeItem.id !== activeSyncedMinuteId) {
+        setActiveSyncedMinuteId(activeItem.id);
+        if (isAutoScrollMinutes) {
+          const el = document.getElementById(`sync-minute-${activeItem.id}`);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
+      }
+    }
+  };
 
   // Audio Sync Hook (Feature A)
   const {
@@ -407,6 +506,14 @@ export default function MinutesReviewStudio({ initialMeetingId, initialTab = "ov
         setDetailedMinutes(null);
       }
 
+      // Populate YouTube-Style Synchronized Minutes
+      try {
+        const syncedRes = await minutesApi.getSynchronized(meetingId, token);
+        setSyncedMinutes(syncedRes?.minutes || []);
+      } catch (_) {
+        setSyncedMinutes([]);
+      }
+
       // Populate Audit Logs
       try {
         const logs = await auditApi.getLogs(meetingId, token);
@@ -630,6 +737,7 @@ export default function MinutesReviewStudio({ initialMeetingId, initialTab = "ov
   const currentStep = getWorkflowStep();
 
   const tabs = [
+    { id: "synchronized", label: "Synchronized Minutes", icon: Radio, count: syncedMinutes.length },
     { id: "overview", label: "Overview", icon: FileText },
     { id: "attendance", label: "Attendance", icon: Users, count: meetingDetail?.attendance?.length ?? 0 },
     { id: "transcript", label: "Transcript", icon: MessageSquare, count: diarizedSegments.length },
@@ -835,6 +943,201 @@ export default function MinutesReviewStudio({ initialMeetingId, initialTab = "ov
         )}
       </div>
 
+      {/* PERSISTENT MASTER AUDIO CONTROLLER (FIG. 4 & YouTube-style Sync) */}
+      <div className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border border-slate-800 rounded-2xl p-4 shadow-xl text-white space-y-3">
+        {/* Hidden Audio Element */}
+        <audio
+          ref={audioPlayerRef}
+          src={offlineAudioUrl || (selectedMeetingId ? audioApi.meetingAudioUrl(parseInt(selectedMeetingId), getAuthToken()) : undefined)}
+          preload="auto"
+          playsInline
+          crossOrigin="anonymous"
+          onTimeUpdate={handleAudioTimeUpdate}
+          onLoadedMetadata={(e) => {
+            const dur = (e.target as HTMLAudioElement).duration || 0;
+            setAudioDuration(dur);
+            if (audioPlayerRef.current) {
+              audioPlayerRef.current.volume = audioIsMuted ? 0 : audioVolume;
+            }
+          }}
+          onPlay={() => setAudioIsPlaying(true)}
+          onPause={() => setAudioIsPlaying(false)}
+          onEnded={() => setAudioIsPlaying(false)}
+          onError={(e) => console.warn("Audio playback stream error:", e)}
+        />
+
+        {/* Header Row: Title, Badges, Status */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+              <Volume2 className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-white tracking-wide">
+                  {meetingDetail?.title || "Meeting Recording"}
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  Synchronized
+                </span>
+                {offlineAudioUrl && (
+                  <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] font-mono">
+                    Local Vault
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Original Audio • Double-click any paragraph or sentence to jump playback
+              </p>
+            </div>
+          </div>
+
+          {/* Time Display */}
+          <div className="flex items-center gap-2 bg-slate-950/60 px-3 py-1.5 rounded-xl border border-slate-800 font-mono text-xs">
+            <Clock className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="text-white font-bold">{formatAudioTime(audioCurrentTime)}</span>
+            <span className="text-slate-500">/</span>
+            <span className="text-slate-400">{formatAudioTime(audioDuration || 0)}</span>
+          </div>
+        </div>
+
+        {/* Scrubber Progress Bar */}
+        <div
+          className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden cursor-pointer relative group"
+          title="Click to seek audio"
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = (e.clientX - rect.left) / rect.width;
+            if (audioPlayerRef.current && audioDuration) {
+              const target = ratio * audioDuration;
+              audioPlayerRef.current.currentTime = target;
+              setAudioCurrentTime(target);
+            }
+          }}
+        >
+          <div
+            className="h-full bg-gradient-to-r from-indigo-500 via-indigo-400 to-emerald-400 transition-all rounded-full relative"
+            style={{ width: `${audioDuration ? (audioCurrentTime / audioDuration) * 100 : 0}%` }}
+          >
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity" />
+          </div>
+        </div>
+
+        {/* Primary Controls Row: Skip -10s, Play/Pause, Skip +10s, Speed Selector, Auto-scroll Toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+          <div className="flex items-center gap-2">
+            {/* Rewind 10 sec */}
+            <button
+              onClick={() => handleSkipTime(-10)}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 transition"
+              title="Rewind 10 seconds"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>10 sec</span>
+            </button>
+
+            {/* Play/Pause */}
+            <button
+              onClick={() => {
+                if (audioPlayerRef.current) {
+                  if (audioIsPlaying) {
+                    audioPlayerRef.current.pause();
+                  } else {
+                    audioPlayerRef.current.play().catch(() => {});
+                  }
+                }
+              }}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-2 transition text-xs shadow-md shadow-indigo-600/30"
+            >
+              {audioIsPlaying ? (
+                <>
+                  <Pause className="w-4 h-4 fill-current" />
+                  <span>Pause</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Play Master Audio</span>
+                </>
+              )}
+            </button>
+
+            {/* Forward 10 sec */}
+            <button
+              onClick={() => handleSkipTime(10)}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 transition"
+              title="Forward 10 seconds"
+            >
+              <span>10 sec</span>
+              <RotateCw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {/* Speed Selector */}
+            <div className="flex items-center gap-1 bg-slate-950/60 p-1 rounded-xl border border-slate-800">
+              <span className="text-[10px] text-slate-400 font-semibold px-1.5">Speed:</span>
+              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((spd) => (
+                <button
+                  key={spd}
+                  onClick={() => handlePlaybackSpeedChange(spd)}
+                  className={`px-1.5 py-0.5 rounded-lg text-[10px] font-bold font-mono transition ${
+                    audioPlaybackRate === spd
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                  }`}
+                >
+                  {spd}×
+                </button>
+              ))}
+            </div>
+
+            {/* Volume Control */}
+            <div className="flex items-center gap-1.5 bg-slate-950/60 px-2 py-1 rounded-xl border border-slate-800">
+              <button
+                onClick={handleToggleMute}
+                className="text-slate-400 hover:text-white transition"
+                title={audioIsMuted ? "Unmute" : "Mute"}
+              >
+                {audioIsMuted || audioVolume === 0 ? (
+                  <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5 text-indigo-400" />
+                )}
+              </button>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={audioIsMuted ? 0 : audioVolume}
+                onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+                className="w-16 h-1 bg-slate-700 accent-indigo-500 rounded-lg cursor-pointer"
+                title={`Volume: ${Math.round((audioIsMuted ? 0 : audioVolume) * 100)}%`}
+              />
+              <span className="text-[10px] font-mono text-slate-400 w-6 text-right">
+                {Math.round((audioIsMuted ? 0 : audioVolume) * 100)}%
+              </span>
+            </div>
+
+            {/* Auto-scroll toggle */}
+            <button
+              onClick={() => setIsAutoScrollMinutes(!isAutoScrollMinutes)}
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border flex items-center gap-1.5 transition ${
+                isAutoScrollMinutes
+                  ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40"
+                  : "bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200"
+              }`}
+              title="Auto-scroll minutes to current audio position"
+            >
+              <ArrowDownToLine className="w-3.5 h-3.5" />
+              <span>Auto-Scroll</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* 11 Studio Review Tabs */}
       <div className="flex border-b border-slate-200 dark:border-slate-800 overflow-x-auto space-x-1 sm:space-x-2 pb-1 scrollbar-none">
         {tabs.map((tab) => {
@@ -869,6 +1172,146 @@ export default function MinutesReviewStudio({ initialMeetingId, initialTab = "ov
         </div>
       ) : (
         <div className="space-y-6">
+
+          {/* TAB 0: YOUTUBE-STYLE SYNCHRONIZED MINUTES */}
+          {activeReviewTab === "synchronized" && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Radio className="w-5 h-5 text-indigo-500 animate-pulse" />
+                    Synchronized Meeting Minutes
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    YouTube-style synchronized playback: double-click any statement to immediately jump to the original discussion.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{syncedMinutes.length} Synchronized Statements</span>
+                </div>
+              </div>
+
+              {syncedMinutes.length === 0 ? (
+                <div className="p-8 text-center bg-slate-50 dark:bg-slate-850/50 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 space-y-3">
+                  <FileText className="w-8 h-8 text-slate-400 mx-auto" />
+                  <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                    No synchronized minutes paragraphs generated yet.
+                  </p>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    Click <strong>&quot;Generate Minutes&quot;</strong> in the toolbar above to extract and link topic paragraphs with transcript audio timestamps.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {syncedMinutes.map((item) => {
+                    const isPlayingNow = audioCurrentTime >= item.start_time && audioCurrentTime <= item.end_time;
+                    const isSelected = activeSyncedMinuteId === item.id;
+
+                    return (
+                      <div
+                        key={item.id}
+                        id={`sync-minute-${item.id}`}
+                        onDoubleClick={() => handleMinuteDoubleClick(item)}
+                        className={`group relative rounded-2xl p-5 border transition-all cursor-pointer ${
+                          isPlayingNow
+                            ? "bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-500 ring-2 ring-indigo-500/30 shadow-md shadow-indigo-500/10"
+                            : isSelected
+                            ? "bg-slate-50 dark:bg-slate-800/60 border-slate-300 dark:border-slate-700 shadow-sm"
+                            : "bg-white dark:bg-slate-850/60 border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-slate-700 hover:shadow-sm"
+                        }`}
+                      >
+                        {/* Active Left Indicator Bar */}
+                        {isPlayingNow && (
+                          <div className="absolute left-0 top-3 bottom-3 w-1.5 bg-indigo-600 rounded-r-full shadow-sm" />
+                        )}
+
+                        {/* Header Row: Timestamp, Speaker, Status Pill */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {/* Timestamp Pill */}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleMinuteDoubleClick(item);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 transition ${
+                                isPlayingNow
+                                  ? "bg-indigo-600 text-white shadow-sm"
+                                  : "bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
+                              }`}
+                              title="Click to play from this moment"
+                            >
+                              <Clock className="w-3 h-3" />
+                              <span>{item.formatted_start} – {item.formatted_end}</span>
+                            </button>
+
+                            {/* Speaker Badge */}
+                            {item.speaker && (
+                              <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5">
+                                <User className="w-3 h-3 text-slate-500" />
+                                <span>{item.speaker}</span>
+                              </span>
+                            )}
+
+                            {/* Item Type Badge */}
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                              item.type === "decision"
+                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                                : item.type === "action_item"
+                                ? "bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20"
+                                : "bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20"
+                            }`}>
+                              {item.type === "action_item" ? "Action" : item.type}
+                            </span>
+                          </div>
+
+                          {/* NOW PLAYING Badge */}
+                          {isPlayingNow ? (
+                            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500 text-white flex items-center gap-1.5 shadow-sm animate-pulse">
+                              <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                              NOW PLAYING
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity font-medium">
+                              Double-click to seek audio ↷
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Heading */}
+                        <h4 className={`text-base font-bold mb-2 transition-colors ${
+                          isPlayingNow
+                            ? "text-indigo-600 dark:text-indigo-400"
+                            : "text-slate-900 dark:text-white"
+                        }`}>
+                          {item.heading}
+                        </h4>
+
+                        {/* Content Paragraph */}
+                        <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300 select-text">
+                          {item.content}
+                        </p>
+
+                        {/* Subtitle helper footer */}
+                        <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between text-[11px] text-slate-400">
+                          <span className="flex items-center gap-1">
+                            <Volume2 className="w-3 h-3 text-indigo-400" />
+                            Double-click this paragraph to jump to its audio timestamp.
+                          </span>
+                          {isPlayingNow && (
+                            <span className="font-mono text-indigo-500 dark:text-indigo-400 font-bold">
+                              Offset: +{Math.max(0, Math.floor(audioCurrentTime - item.start_time))}s
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* TAB 1: OVERVIEW */}
           {activeReviewTab === "overview" && (
@@ -1038,21 +1481,6 @@ export default function MinutesReviewStudio({ initialMeetingId, initialTab = "ov
           {/* TAB 3: TRANSCRIPT (FIG. 2 & FIG. 4) */}
           {activeReviewTab === "transcript" && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5">
-              {/* Audio element for FIG. 4 synchronized playback */}
-              <audio
-                ref={audioPlayerRef}
-                src={offlineAudioUrl || (selectedMeetingId ? audioApi.meetingAudioUrl(parseInt(selectedMeetingId), getAuthToken()) : undefined)}
-                onTimeUpdate={(e) => {
-                  const ct = (e.target as HTMLAudioElement).currentTime;
-                  setAudioCurrentTime(ct);
-                  handleTimeUpdate(ct);
-                }}
-                onLoadedMetadata={(e) => setAudioDuration((e.target as HTMLAudioElement).duration)}
-                onPlay={() => setAudioIsPlaying(true)}
-                onPause={() => setAudioIsPlaying(false)}
-                className="hidden"
-              />
-
               {/* FIG. 4: Synchronized Audio Re-listening Player Bar */}
               <div className="p-4 rounded-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-indigo-500/30 text-white space-y-2 shadow-lg">
                 <div className="flex flex-wrap items-center justify-between gap-2">

@@ -18,7 +18,8 @@ import {
   Globe,
   Radio,
   CheckSquare,
-  Scale
+  Scale,
+  FileText
 } from "lucide-react";
 import AuthView from "./components/AuthView";
 import DevToolsProtector from "./components/DevToolsProtector";
@@ -103,14 +104,14 @@ export default function RootLayout({
   const getRoleAllowedTabs = (role: string): string[] => {
     switch (role) {
       case "Employee":
-        return ["dashboard", "meetings", "attendance", "transcript", "action-items", "verify", "chat"];
+        return ["dashboard", "meetings", "attendance", "transcript", "action-items", "verify", "chat", "legal-aid"];
       case "Manager":
-        return ["dashboard", "meetings", "live", "attendance", "transcript", "action-items", "decisions", "verify", "voice-profiles", "chat", "audit"];
+        return ["dashboard", "meetings", "live", "attendance", "transcript", "action-items", "decisions", "verify", "voice-profiles", "chat", "audit", "legal-aid"];
       case "CEO":
-        return ["dashboard", "meetings", "live", "attendance", "transcript", "action-items", "decisions", "verify", "voice-profiles", "chat", "audit"];
+        return ["dashboard", "meetings", "live", "attendance", "transcript", "action-items", "decisions", "verify", "voice-profiles", "chat", "audit", "legal-aid"];
       case "System Admin":
       default:
-        return ["dashboard", "meetings", "live", "attendance", "transcript", "action-items", "decisions", "verify", "voice-profiles", "chat", "citizen", "audit"];
+        return ["dashboard", "meetings", "live", "attendance", "transcript", "action-items", "decisions", "verify", "voice-profiles", "chat", "citizen", "audit", "legal-aid"];
     }
   };
 
@@ -125,6 +126,7 @@ export default function RootLayout({
     { id: "verify", label: "Meeting Minutes", icon: FileCheck },
     { id: "voice-profiles", label: "Voice Profiles", icon: Mic },
     { id: "chat", label: "RAG Assistant", icon: Search },
+    { id: "legal-aid", label: "Legal Aid Summarizer", icon: FileText },
     { id: "audit", label: "Audit Ledger", icon: ShieldCheck }
   ];
 

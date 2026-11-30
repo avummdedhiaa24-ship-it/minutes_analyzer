@@ -1,0 +1,61 @@
+{
+  "tc12": {
+    "filename": "tc12_court_summons.pdf",
+    "file_hash_sha256": "0254a326496c86b91ed6b253eb9181349a909a513e71e2362e077870126fc8d2",
+    "document_category": "Court Summons",
+    "case_number": "412/2026",
+    "cnr_number": "DLDL010045212026",
+    "court_name": "THE SENIOR CIVIL JUDGE",
+    "hearing_date": "02-12-2026",
+    "days_remaining": 5,
+    "urgency_level": "CRITICAL",
+    "urgency_score": 100.0,
+    "urgency_factors": [
+      "Base severity for Court Summons: 55 pts",
+      "HIGH RISK: Warning of adverse ex-parte order if you fail to appear (+20 pts)",
+      "PROPERTY RISK: Potential seizure or attachment of land/property (+25 pts)",
+      "TIMING HIGH: Deadline within 5 days (+20 pts)"
+    ],
+    "parties": {
+      "petitioners": [
+        "Ramesh Chand Sharma, S/o Late Shri B.L. Sharma ..."
+      ],
+      "respondents": [
+        "Suresh Kumar Verma, S/o Shri R.K. Verma ..."
+      ],
+      "advocates": []
+    },
+    "plain_language_summary": "This document is a formal Court Summons issued by or addressed to THE SENIOR CIVIL JUDGE. It involves a legal matter initiated by Ramesh Chand Sharma, S/o Late Shri B.L. Sharma ... regarding or against Suresh Kumar Verma, S/o Shri R.K. Verma .... The matter has been listed for hearing on 02-12-2026. The court is officially ordering your presence to answer the claims made in the petition. The overall urgency level is assessed as **CRITICAL** (100.0/100). IMMEDIATE ATTENTION REQUIRED: This document contains urgent legal directives with severe risk of arrest, property attachment, or an adverse judgment within days.",
+    "recommended_actions": [
+      "URGENT: Act within 24 to 48 hours to prevent warrant issuance or an ex-parte court decree.",
+      "Do NOT ignore this notice; keep the envelope and record the exact date you received it.",
+      "Contact your nearest District Legal Services Authority (DLSA) or Taluk Legal Services Committee (TLSC) for a FREE government-appointed lawyer if you cannot afford private counsel.",
+      "Call the National Legal Services 24/7 Toll-Free Helpline at 15100 for immediate procedural guidance.",
+      "Gather all related physical proofs: identity card (Aadhaar), passbook, payment receipts, agreements, or land documents.",
+      "Do NOT sign any blank papers or private compromise agreements without consulting an advocate first."
+    ],
+    "disclaimer_verified": true
+  },
+  "ocr_verification": {
+    "image_ocr_duration_seconds": 0.329,
+    "scanned_pdf_ocr_duration_seconds": 0.908,
+    "is_scanned_detected": true,
+    "ocr_applied": true,
+    "extracted_chars": 945,
+    "category": "Legal Demand Notice",
+    "urgency_level": "CRITICAL"
+  },
+  "performance": {
+    "digital_pdf_pipeline_seconds": 0.058,
+    "scanned_pdf_pipeline_seconds": 0.908,
+    "image_pipeline_seconds": 0.329,
+    "translation_latency_seconds": 0.127,
+    "memory_rss_mb": 143.97,
+    "memory_delta_mb": 11.89
+  },
+  "error_handling": {
+    "empty_document": "PASSED (Caught: Document file is empty (0 bytes). Cannot process.)",
+    "corrupted_document": "PASSED (Rejected: Corrupted or malformed PDF file: Stream has ended unexpectedly)"
+  },
+  "evidence": {}
+}
